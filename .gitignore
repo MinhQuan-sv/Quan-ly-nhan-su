@@ -23,3 +23,6 @@ db.properties
 
 # Anh trung gian khi dung slide (chi de tren may)
 _slide_hinh/
+
+# Anh chup man hinh khi lam tai lieu demo
+_demo_anh/
