@@ -243,7 +243,28 @@ public class NhanVienPanel extends JPanel {
         return giaTri == null ? "" : giaTri;
     }
 
+    /** Quản lý chỉ được thêm nhân viên vào đúng phòng ban mà mình phụ trách. */
+    private List<PhongBan> phongBanCuaQuanLy() {
+        List<PhongBan> ketQua = new ArrayList<>();
+        if (quanLy == null || quanLy.getMaPB() == null) {
+            return ketQua;
+        }
+        for (PhongBan phongBan : danhSachPhongBan) {
+            if (quanLy.getMaPB().equalsIgnoreCase(phongBan.getMaPB())) {
+                ketQua.add(phongBan);
+            }
+        }
+        return ketQua;
+    }
+
     private void themNhanVien() {
+        List<PhongBan> phongBanCuaToi = phongBanCuaQuanLy();
+        if (phongBanCuaToi.isEmpty()) {
+            GiaoDien.canhBao(this,
+                    "Chưa xác định được phòng ban của bạn nên không thể thêm nhân viên.");
+            return;
+        }
+
         try {
             String maNVMoi = nhanVienDAO.sinhMaNhanVien();
 
@@ -253,7 +274,7 @@ public class NhanVienPanel extends JPanel {
                     null,
                     maNVMoi,
                     this.quanLy,
-                    danhSachPhongBan,
+                    phongBanCuaToi,
                     danhSachChucVu);
 
             hopThoai.setVisible(true);

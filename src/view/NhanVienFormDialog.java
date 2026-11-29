@@ -95,6 +95,13 @@ public class NhanVienFormDialog extends JDialog {
             }
         }
 
+        // Quản lý chỉ được thêm nhân viên vào phòng ban của mình: khoá luôn ô chọn
+        if (cheDo == CheDo.THEM && nguoiDangDangNhap != null
+                && "CV01".equalsIgnoreCase(nguoiDangDangNhap.getMaCV())) {
+            cbPhongBan.setEnabled(false);
+            cbPhongBan.setToolTipText("Quản lý chỉ được thêm nhân viên vào phòng ban của mình");
+        }
+
         txtNgaySinh.setToolTipText("Định dạng dd/MM/yyyy");
         txtNgayVaoLam.setToolTipText("Định dạng dd/MM/yyyy");
         txtTenDangNhap.setToolTipText("Tên đăng nhập, không dấu, không khoảng trắng");
@@ -360,6 +367,16 @@ public class NhanVienFormDialog extends JDialog {
                 lblLoi.setText("Vui lòng chọn phòng ban và chức vụ.");
                 return;
             }
+
+            // Chặn thêm nhân viên sang phòng ban khác của quản lý
+            if (cheDo == CheDo.THEM && nguoiDangDangNhap != null
+                    && "CV01".equalsIgnoreCase(nguoiDangDangNhap.getMaCV())
+                    && (nguoiDangDangNhap.getMaPB() == null
+                            || !nguoiDangDangNhap.getMaPB().equalsIgnoreCase(phongBan.getMaPB()))) {
+                lblLoi.setText("Bạn là quản lý nên chỉ được thêm nhân viên vào phòng ban của mình.");
+                return;
+            }
+
             nhanVien.setMaPB(phongBan.getMaPB());
             nhanVien.setMaCV(chucVu.getMaCV());
 

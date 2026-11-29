@@ -17,9 +17,11 @@
 - **Kiến trúc**: `Main` → `view` (giao diện) → `dao` (SQL) → `model` (dữ liệu); `service` chứa nghiệp vụ, `util` chứa tiện ích dùng chung.
 - **Chấm công**: mỗi nhân viên 1 bản ghi/ngày, so với giờ ca và dung sai 5 phút → `Đủ ca`, `Đi muộn`, `Về sớm`, `Đi muộn, về sớm`, `Vắng mặt`.
 - **Bảng lương**: lương công = lương cơ bản × ngày công thực tế ÷ ngày công chuẩn, trừ tiền phạt đi muộn; có **Chốt lương** (lưu vào bảng `BANGLUONG`) và **Hủy chốt**.
+- **Quyền thêm nhân viên**: quản lý chỉ được thêm nhân viên vào đúng phòng ban mình phụ trách — ô "Phòng ban" trong form bị khoá và chương trình chặn nếu chọn phòng ban khác.
+- **Chốt lương tháng đã qua**: tháng trước tháng hiện tại luôn ở trạng thái đã chốt — khi mở màn hình Bảng lương, chương trình tự động chốt phần còn thiếu (chỉ với người đã vào làm trước khi tháng kết thúc) và không cho hủy chốt.
 - **Bảo mật**: mật khẩu lưu dạng băm SHA-256; phân quyền kiểm tra ở cả giao diện lẫn câu lệnh SQL.
 - **Cấu hình**: đọc `db.properties` (file chứa mật khẩu, không đưa lên Git) — tạo bằng cách copy `db.properties.example`.
-- **Dữ liệu mẫu**: 21 nhân viên (3 giám đốc, 3 trưởng phòng, 15 nhân viên) thuộc 4 phòng ban, 2 ca làm việc, 798 bản ghi chấm công tháng 10–11/2026.
+- **Dữ liệu mẫu**: 21 nhân viên (3 giám đốc, 3 trưởng phòng, 15 nhân viên) thuộc 4 phòng ban, 2 ca làm việc, 882 bản ghi chấm công từ 01/10 đến 27/11/2026 (42 ngày làm việc).
 
 **Chạy** (JDK 22+):
 ```bat

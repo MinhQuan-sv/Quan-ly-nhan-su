@@ -8,6 +8,7 @@ import java.awt.Font;
 import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JButton;
@@ -145,22 +146,40 @@ public class BangLuongPanel extends JPanel {
         if (thang == null || nam == null) return;
 
         try {
-            List<BangLuong> danhSach = null;
+            List<NhanVien> dsNhanVien = layDanhSachTheoVaiTro();
+            List<BangLuong> danhSach = layDaChot(thang, nam);
+            boolean thangDaQua = thangDaQua(thang, nam);
+            boolean tuDongChot = false;
 
-            if (taiKhoan.isGiamDoc()) {
-                danhSach = bangLuongDAO.layTheoThang(thang, nam);
-            } else if (taiKhoan.isQuanLy()) {
-                danhSach = bangLuongDAO.layCuaQuanLy(nhanVien.getMaNV(), thang, nam);
-            } else {
-                BangLuong mot = bangLuongDAO.layCuaNhanVien(nhanVien.getMaNV(), thang, nam);
-                danhSach = new ArrayList<>();
-                if (mot != null) danhSach.add(mot);
+            // Tháng trước tháng hiện tại phải ở trạng thái đã chốt:
+            // chốt tự động phần còn thiếu rồi hiển thị như bảng lương đã chốt.
+            if (thangDaQua && danhSach.size() < dsNhanVien.size()) {
+                List<BangLuong> conThieu = LuongService.tinhBangLuong(dsNhanVien, thang, nam, chamCongDAO);
+
+                List<BangLuong> canChot = new ArrayList<>();
+                for (BangLuong bangLuong : conThieu) {
+                    if (!daCo(danhSach, bangLuong.getMaNV())) {
+                        canChot.add(bangLuong);
+                    }
+                }
+
+                boolean coDuLieu = false;
+                for (BangLuong bangLuong : canChot) {
+                    if (bangLuong.getNgayCongThucTe() > 0) {
+                        coDuLieu = true;
+                        break;
+                    }
+                }
+
+                if (coDuLieu) {
+                    bangLuongDAO.chotLuong(canChot, thang, nam);
+                    danhSach = layDaChot(thang, nam);
+                    tuDongChot = true;
+                }
             }
 
             boolean daChot = !danhSach.isEmpty();
-
             if (!daChot) {
-                List<NhanVien> dsNhanVien = layDanhSachTheoVaiTro();
                 danhSach = LuongService.tinhBangLuong(dsNhanVien, thang, nam, chamCongDAO);
             }
 
@@ -174,7 +193,8 @@ public class BangLuongPanel extends JPanel {
                     + DinhDang.tien(tong) + " đ");
 
             if (daChot) {
-                lblTrangThaiChot.setText("● Đã chốt lương tháng " + thang + "/" + nam);
+                lblTrangThaiChot.setText("● Đã chốt lương tháng " + thang + "/" + nam
+                        + (tuDongChot ? " (tự động vì tháng đã qua)" : ""));
                 lblTrangThaiChot.setForeground(GiaoDien.XANH_LA);
             } else {
                 lblTrangThaiChot.setText("○ Chưa chốt lương tháng " + thang + "/" + nam);
@@ -183,13 +203,21 @@ public class BangLuongPanel extends JPanel {
 
             if (taiKhoan.isGiamDoc()) {
                 btnChotLuong.setEnabled(!daChot);
-                btnHuyChot.setEnabled(daChot);
+                // Tháng đã qua luôn đã chốt nên không cho hủy chốt
+                btnHuyChot.setEnabled(daChot && !thangDaQua);
             }
 
-            lblThongBao.setForeground(GiaoDien.CHU_NHAT);
-            lblThongBao.setToolTipText(null);
-            lblThongBao.setText("Ngày công chuẩn tháng " + thang + "/" + nam + ": "
-                    + LuongService.ngayCongChuan(thang, nam) + " ngày");
+            if (tuDongChot) {
+                lblThongBao.setForeground(GiaoDien.XANH_LA);
+                lblThongBao.setToolTipText(null);
+                lblThongBao.setText("Tháng " + thang + "/" + nam
+                        + " đã qua nên bảng lương được chốt tự động, không thể hủy chốt.");
+            } else {
+                lblThongBao.setForeground(GiaoDien.CHU_NHAT);
+                lblThongBao.setToolTipText(null);
+                lblThongBao.setText("Ngày công chuẩn tháng " + thang + "/" + nam + ": "
+                        + LuongService.ngayCongChuan(thang, nam) + " ngày");
+            }
 
         } catch (SQLException loi) {
             moHinhBang.setRowCount(0);
@@ -213,7 +241,7 @@ public class BangLuongPanel extends JPanel {
         }
 
         try {
-            List<NhanVien> dsNhanVien = nhanVienDAO.layTatCaDangLam();
+            List<NhanVien> dsNhanVien = layDanhSachTheoVaiTro();
             List<BangLuong> danhSach = LuongService.tinhBangLuong(dsNhanVien, thang, nam, chamCongDAO);
             bangLuongDAO.chotLuong(danhSach, thang, nam);
 
@@ -229,6 +257,12 @@ public class BangLuongPanel extends JPanel {
         Integer thang = (Integer) cbThang.getSelectedItem();
         Integer nam = docNam();
         if (thang == null || nam == null) return;
+
+        if (thangDaQua(thang, nam)) {
+            GiaoDien.canhBao(this, "Tháng " + thang + "/" + nam
+                    + " đã qua nên bảng lương đã chốt và không thể hủy chốt.");
+            return;
+        }
 
         if (!GiaoDien.xacNhan(this,
                 "Hủy chốt lương tháng " + thang + "/" + nam + "?\n\n"
@@ -247,13 +281,62 @@ public class BangLuongPanel extends JPanel {
     }
 
     private List<NhanVien> layDanhSachTheoVaiTro() throws SQLException {
-        if (taiKhoan.isGiamDoc()) return nhanVienDAO.layTatCaDangLam();
-        if (taiKhoan.isQuanLy()) return nhanVienDAO.layCapDuoi(nhanVien.getMaNV());
+        List<NhanVien> danhSach;
+        if (taiKhoan.isGiamDoc()) {
+            danhSach = nhanVienDAO.layTatCaDangLam();
+        } else if (taiKhoan.isQuanLy()) {
+            danhSach = nhanVienDAO.layCapDuoi(nhanVien.getMaNV());
+        } else {
+            danhSach = new ArrayList<>();
+            NhanVien moi = nhanVienDAO.layTheoMa(nhanVien.getMaNV());
+            if (moi != null) danhSach.add(moi);
+        }
+        return locDaVaoLam(danhSach);
+    }
 
-        List<NhanVien> chiMot = new ArrayList<>();
-        NhanVien moi = nhanVienDAO.layTheoMa(nhanVien.getMaNV());
-        if (moi != null) chiMot.add(moi);
-        return chiMot;
+    /** Chỉ tính lương cho người đã vào làm trước khi tháng đang xem kết thúc. */
+    private List<NhanVien> locDaVaoLam(List<NhanVien> danhSach) {
+        Integer thang = (Integer) cbThang.getSelectedItem();
+        Integer nam = docNam();
+        if (thang == null || nam == null) return danhSach;
+
+        LocalDate cuoiThang = YearMonth.of(nam, thang).atEndOfMonth();
+        List<NhanVien> ketQua = new ArrayList<>();
+        for (NhanVien nhanVienXet : danhSach) {
+            if (nhanVienXet.getNgayVaoLam() == null
+                    || !nhanVienXet.getNgayVaoLam().isAfter(cuoiThang)) {
+                ketQua.add(nhanVienXet);
+            }
+        }
+        return ketQua;
+    }
+
+    /** Bảng lương đã lưu của tháng, theo phạm vi quyền của người đang đăng nhập. */
+    private List<BangLuong> layDaChot(int thang, int nam) throws SQLException {
+        if (taiKhoan.isGiamDoc()) {
+            return bangLuongDAO.layTheoThang(thang, nam);
+        }
+        if (taiKhoan.isQuanLy()) {
+            return bangLuongDAO.layCuaQuanLy(nhanVien.getMaNV(), thang, nam);
+        }
+        BangLuong mot = bangLuongDAO.layCuaNhanVien(nhanVien.getMaNV(), thang, nam);
+        List<BangLuong> danhSach = new ArrayList<>();
+        if (mot != null) danhSach.add(mot);
+        return danhSach;
+    }
+
+    private static boolean daCo(List<BangLuong> danhSach, String maNV) {
+        for (BangLuong bangLuong : danhSach) {
+            if (bangLuong.getMaNV() != null && bangLuong.getMaNV().equalsIgnoreCase(maNV)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Tháng đang xem nằm trước tháng hiện tại. */
+    private static boolean thangDaQua(int thang, int nam) {
+        return YearMonth.of(nam, thang).isBefore(YearMonth.now());
     }
 
     private void napBang(List<BangLuong> danhSach) {
